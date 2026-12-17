@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="ru"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow,noarchive,nosnippet">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#071429">
+<link rel="icon" href="data:,">
+<title>Закрытый просмотр</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#f0f7ff;background:radial-gradient(ellipse at 75% 30%,#152f55,transparent 65%),#071429;min-height:100vh;min-height:100svh;display:grid;place-items:center;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+main{width:min(90vw,410px);text-align:center;padding:32px 16px}svg{width:60px;height:60px;display:block;margin:auto;color:#40e5ce}
+circle{stroke-dasharray:75 72;stroke-linecap:round;transform-origin:center;animation:rotate 1s linear infinite}h1{font-size:clamp(23px,6vw,29px);letter-spacing:-.03em;margin:24px 0 10px}
+p{margin:0;line-height:1.55;color:#c0d0e7;font-size:16px}button{margin-top:24px;font:inherit;font-weight:600;min-height:48px;color:#081d37;border:0;border-radius:26px;padding:12px 24px;background:#40e5ce}
+body[data-stopped] circle{display:none}@keyframes rotate{to{transform:rotate(360deg)}}@media(prefers-reduced-motion:reduce){circle{animation:none}}
+</style></head>
+<body><main aria-live="polite">
+<svg viewBox="0 0 60 60" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><circle cx="30" cy="30" r="26"/><path d="M22 28h16v13H22zm3 0v-5a5 5 0 0110 0v5m-5 5v3" stroke-linejoin="round" stroke-linecap="round"/></svg>
+<h1>Открываем просмотр</h1><p id="detail">Подготавливаем 3D-сцену…</p>
+<button type="button" hidden onclick="location.reload()">Попробовать ещё раз</button>
+<noscript>Включите JavaScript в браузере.</noscript>
+</main><script>
+(async()=>{
+const encoder=new TextEncoder();
+async function importAccess(text){
+ if(!/^[A-Za-z0-9_-]{43}$/.test(text))throw Error('link');
+ const bytes=Uint8Array.from(atob(text.replace(/-/g,'+').replace(/_/g,'/')+'='),c=>c.charCodeAt(0));
+ return crypto.subtle.importKey('raw',bytes,'AES-GCM',false,['decrypt'])
+}
+async function readFile(name,key){
+ const id=encoder.encode(name);
+ const digest=await crypto.subtle.digest('SHA-256',id);
+ const code=Array.from(new Uint8Array(digest,0,16),x=>x.toString(16).padStart(2,'0')).join('');
+ const r=await fetch('./files/'+code+'.bin',{credentials:'omit',referrerPolicy:'no-referrer',redirect:'error'});
+ if(!r.ok)throw Error('network');
+ const bytes=await r.arrayBuffer();
+ const data=await crypto.subtle.decrypt({name:'AES-GCM',iv:new Uint8Array(bytes,0,12),additionalData:id},key,new Uint8Array(bytes,12));
+ if(/\.(html|js|json)$/.test(name)){
+  return new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()
+ }
+ return data
+}
+
+function notice(title,text,again=false){
+ document.body.dataset.stopped='';
+ document.querySelector('h1').textContent=title;
+ document.getElementById('detail').textContent=text;
+ document.querySelector('button').hidden=!again
+}
+async function setup(){
+ const sw=navigator.serviceWorker,script=new URL('preview-worker.js',location.href);
+ await sw.register(script.href,{scope:'./',updateViaCache:'none'});
+ await sw.ready;
+ if(sw.controller?.scriptURL===script.href)return;
+ await new Promise(resolve=>{
+  function check(){
+   if(sw.controller?.scriptURL===script.href){sw.removeEventListener('controllerchange',check);resolve()}
+  }
+  sw.addEventListener('controllerchange',check);check()
+ })
+}
+const access=location.hash.slice(1);
+if(!/^[A-Za-z0-9_-]{43}$/.test(access))return notice('Закрытый просмотр','Откройте полную ссылку из чата или отсканируйте QR-код.');
+if(!navigator.serviceWorker||!crypto.subtle||typeof DecompressionStream==='undefined')return notice('Нужен современный браузер','Откройте полную ссылку в актуальной версии Safari или Chrome в обычной вкладке.');
+try{
+ const [page]=await Promise.all([
+  importAccess(access).then(key=>readFile('index.html',key)),
+  Promise.race([setup(),new Promise((_,reject)=>setTimeout(()=>reject(Error('timeout')),25000))])
+ ]);
+ const text=new TextDecoder().decode(page);
+ document.open();document.write(text);document.close()
+}catch(e){
+ if(e.name==='OperationError')notice('Ссылка не подходит','Откройте исходную ссылку целиком или отсканируйте QR-код.');
+ else notice('Не удалось открыть просмотр','Проверьте подключение и откройте ссылку в обычной вкладке Safari или Chrome.',true)
+}
+})();
+</script></body></html>
