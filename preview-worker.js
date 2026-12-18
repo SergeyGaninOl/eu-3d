@@ -9,7 +9,8 @@ async function readFile(name,key){
  const id=encoder.encode(name);
  const digest=await crypto.subtle.digest('SHA-256',id);
  const code=Array.from(new Uint8Array(digest,0,16),x=>x.toString(16).padStart(2,'0')).join('');
- const r=await fetch('./files/'+code+'.bin',{credentials:'omit',referrerPolicy:'no-referrer',redirect:'error'});
+ const fresh=name==='index.html';
+ const r=await fetch('./files/'+code+'.bin'+(fresh?'?v='+Date.now():''),{cache:fresh?'no-store':'default',credentials:'omit',referrerPolicy:'no-referrer',redirect:'error'});
  if(!r.ok)throw Error('network');
  const bytes=await r.arrayBuffer();
  const data=await crypto.subtle.decrypt({name:'AES-GCM',iv:new Uint8Array(bytes,0,12),additionalData:id},key,new Uint8Array(bytes,12));
