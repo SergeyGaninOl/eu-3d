@@ -21,7 +21,7 @@ async function readFile(name,key){
 }
 
 const scope=self.registration.scope,clientsById=new Map();
-const types={webp:'image/webp',jpg:'image/jpeg',png:'image/png',woff2:'font/woff2',ttf:'font/ttf',mp4:'video/mp4',gz:'application/octet-stream',js:'text/javascript; charset=utf-8',json:'application/json'};
+const types={webp:'image/webp',jpg:'image/jpeg',png:'image/png',woff2:'font/woff2',ttf:'font/ttf',mp4:'video/mp4',gz:'application/octet-stream',bin:'application/octet-stream',js:'text/javascript; charset=utf-8',json:'application/json'};
 self.addEventListener('install',event=>event.waitUntil(self.skipWaiting()));
 self.addEventListener('activate',event=>event.waitUntil(self.clients.claim()));
 async function access(id){
